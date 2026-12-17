@@ -1,0 +1,20 @@
+import {api} from './server.mjs';
+import {database} from './adapter.mjs';
+const allowedOrigin='https://georgygushin-crypto.github.io';
+const db=database(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+Deno.serve(async request=>{
+  const origin=request.headers.get('Origin');
+  const cors={'Access-Control-Allow-Origin':allowedOrigin,'Access-Control-Allow-Headers':'apikey, content-type, x-b16-token','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Max-Age':'86400','Vary':'Origin'};
+  if(origin&&origin!==allowedOrigin)return new Response('Origin not allowed',{status:403});
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+  const path=new URL(request.url).pathname;
+  const suffix=path.replace(/^\/(?:functions\/v1\/)?b16-game/,'');
+  if(suffix===path)return new Response('Not found',{status:404,headers:cors});
+  const headers=new Headers(request.headers);
+  headers.delete('Origin');headers.delete('Authorization');
+  const token=headers.get('X-B16-Token');if(token)headers.set('Authorization','Bearer '+token);
+  const internal=new Request('https://b16.internal/api/rooms'+suffix,{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:await request.text()});
+  const result=await api(internal,{DB:db});
+  const responseHeaders=new Headers(result.headers);for(const [k,v] of Object.entries(cors))responseHeaders.set(k,v);
+  return new Response(result.body,{status:result.status,headers:responseHeaders});
+});
