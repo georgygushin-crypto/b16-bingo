@@ -1,1 +1,1 @@
-{"name": "b16-bingo", "private": true, "type": "module", "scripts": {"build:pages": "node scripts/build-pages.mjs"}}
+{"name": "b16-bingo", "private": true, "type": "module", "scripts": {"build:pages": "node scripts/build-pages.mjs", "test": "node --test tests/*.test.mjs"}, "dependencies": {"@supabase/supabase-js": "2.120.1"}, "devDependencies": {"esbuild": "0.28.2"}}

@@ -10,6 +10,7 @@ export function database(url, key, transport=fetch) {
     async run(){let rows;
       if(sql==='INSERT INTO rooms(code,data,revision,expires) VALUES(?,?,0,?)')rows=await rest('','POST',{code:args[0],data:args[1],revision:0,expires:args[2]});
       else if(sql==='UPDATE rooms SET data=?,revision=revision+1 WHERE code=? AND revision=?')rows=await rest('?code=eq.'+encodeURIComponent(args[1])+'&revision=eq.'+args[2],'PATCH',{data:args[0],revision:args[2]+1});
+      else if(sql==='DELETE FROM rooms WHERE code=? AND revision=?')rows=await rest('?code=eq.'+encodeURIComponent(args[0])+'&revision=eq.'+args[1],'DELETE');
       else throw Error('Unsupported query');
       return {meta:{changes:rows.length}};
     }

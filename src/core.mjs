@@ -65,7 +65,7 @@ const EVENTS=[
   {
     "id": "e010",
     "phase": "intro",
-    "text": "Парень — сосед / живёт рядом, 17–20 лет",
+    "text": "Парень — сосед / живёт рядом",
     "sample": false,
     "group": null
   },
@@ -544,12 +544,76 @@ const EVENTS=[
     "text": "Первое УЗИ одна",
     "sample": false,
     "group": "first-ultrasound"
+  },
+  {
+    "id": "e079",
+    "phase": "intro",
+    "text": "Многодетная семья",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e080",
+    "phase": "relations",
+    "text": "Родители парня против девушки",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e081",
+    "phase": "relations",
+    "text": "Родители девушки против парня",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e082",
+    "phase": "intro",
+    "text": "Родители парня пьют",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e083",
+    "phase": "intro",
+    "text": "Родители девушки пьют",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e084",
+    "phase": "relations",
+    "text": "Решили съехаться до беременности",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e085",
+    "phase": "pregnancy",
+    "text": "Парень не верит в беременность",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e086",
+    "phase": "pregnancy",
+    "text": "Хочет для ребёнка всё новое",
+    "sample": false,
+    "group": null
+  },
+  {
+    "id": "e087",
+    "phase": "intro",
+    "text": "Мама сама родила в 16",
+    "sample": false,
+    "group": null
   }
 ];
-const LINES=[[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]];
+function linesFor(n=5){return [...Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>r*n+c)),...Array.from({length:n},(_,c)=>Array.from({length:n},(_,r)=>r*n+c)),Array.from({length:n},(_,i)=>i*(n+1)),Array.from({length:n},(_,i)=>(i+1)*(n-1))]}
+const LINES=linesFor();
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function shuffled(a,rand){const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
-function makeBoards(seed){const random=rng(seed);const used=new Map();const all=[];for(let p=0;p<5;p++){const chosen=[],groups=new Set();for(const [phase,n] of [['intro',4],['relations',5],['pregnancy',5],['final',2]]){const pool=shuffled(EVENTS.filter(e=>e.phase===phase),random).sort((a,b)=>(used.get(a.id)||0)-(used.get(b.id)||0));let count=0;for(const e of pool){if(e.group&&groups.has(e.group))continue;chosen.push(e.id);if(e.group)groups.add(e.group);count++;if(count===n)break}if(count!==n)throw Error('Недостаточно событий')}chosen.forEach(id=>used.set(id,(used.get(id)||0)+1));all.push(shuffled(chosen,random))}return all}
+function makeBoards(seed){const random=rng(seed);const used=new Map();const all=[];for(let p=0;p<5;p++){const chosen=[],groups=new Set();for(const [phase,n] of [['intro',6],['relations',8],['pregnancy',8],['final',3]]){const pool=shuffled(EVENTS.filter(e=>e.phase===phase),random).sort((a,b)=>(used.get(a.id)||0)-(used.get(b.id)||0));let count=0;for(const e of pool){if(e.group&&groups.has(e.group))continue;chosen.push(e.id);if(e.group)groups.add(e.group);count++;if(count===n)break}if(count!==n)throw Error('Недостаточно событий')}chosen.forEach(id=>used.set(id,(used.get(id)||0)+1));all.push(shuffled(chosen,random))}return all}
 
 
-export {EVENTS,LINES,makeBoards};
+export {EVENTS,LINES,linesFor,makeBoards};
