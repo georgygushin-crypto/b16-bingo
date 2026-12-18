@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
-// Enable after SMTP delivery and the OTP email template are configured and tested.
-const EMAIL_ENABLED=false;
+// SMTP configured; delivery of an OTP confirmed by the project owner.
+const EMAIL_ENABLED=true;
 const sb=createClient('https://egmgfxpsacmiuyeivhjk.supabase.co','sb_publishable_CCnIvjFcgRwifCAaVOrq4A_CLzOpnxS');
 const el=id=>document.getElementById(id);let user=null,latest=window.b16LastRoom||null,accountBusy=false;
 function message(text){el('account-status').textContent=text}
