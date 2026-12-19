@@ -33,3 +33,45 @@ test('chat, spectator boards, authorization, dissolution and expiry',async()=>{
  assert.equal((await call(path+'/dissolve',{},h.token)).status,200);assert.equal((await call(path,undefined,g.token)).status,404);assert.equal((await call(path+'/join',{name:'Поздно'})).status,404);
  const exp=await call('',{name:'Истёкшая'});const row=await env.DB.prepare('SELECT data,revision FROM rooms WHERE code=?').bind(exp.code).first();const data=JSON.parse(row.data);data.expires=Date.now()-1;await env.DB.prepare('UPDATE rooms SET data=?,revision=revision+1 WHERE code=? AND revision=?').bind(JSON.stringify(data),exp.code,row.revision).run();assert.equal((await call('/'+exp.code,undefined,exp.token)).status,410);
 });
+
+test('balanced 4×4 and 5×5 deals cover all categories with equal quotas for five players',async()=>{
+ const {CATEGORIES,LEGACY_EVENTS}=await import('../src/core.mjs');
+ const bank=new Map(EVENTS.map(e=>[e.id,e]));
+ assert.equal(new Set(EVENTS.map(e=>e.text.toLocaleLowerCase('ru').replace(/[^а-яёa-z0-9]/g,''))).size,EVENTS.length);
+ assert(EVENTS.every(e=>CATEGORIES.some(c=>c.id===e.category)));
+ assert.equal(EVENTS.find(e=>e.id==='e016').text,'Парень БАБНИК');
+ assert.equal(EVENTS.find(e=>e.id==='e062').text,'Парень ЕБЛАН');
+ assert.deepEqual(LEGACY_EVENTS.map(e=>e.id),['e007','e010','e049','e059','e077','e078']);
+ for(const size of [4,5])for(let seed=0;seed<1000;seed++){
+  const boards=makeBoards(seed,size);let quotas;
+  assert.equal(new Set(boards.map(b=>b.join(','))).size,5);
+  for(const board of boards){
+   assert.equal(board.length,size*size);assert.equal(new Set(board).size,size*size);
+   const counts=Object.fromEntries(CATEGORIES.map(c=>[c.id,0])),groups=[];
+   for(const id of board){const e=bank.get(id);assert(e);counts[e.category]++;if(e.group)groups.push(e.group)}
+   assert.equal(new Set(groups).size,groups.length);
+   assert(Object.values(counts).every(n=>n===1||n===2));assert.equal(counts.birth,1);
+   if(quotas)assert.deepEqual(counts,quotas);else quotas=counts;
+  }
+  assert.deepEqual(boards,makeBoards(seed,size));
+ }
+ assert.throws(()=>makeBoards(1,3));
+});
+test('4×4 room shares size, counts ten lines and retains size next round',async()=>{
+ for(const size of [0,3,6,'4',null])assert.equal((await call('',{name:'Размер',size})).status,400);
+ const h=await call('',{name:'Четыре',size:4}),path='/'+h.code;
+ assert.equal(h.status,201);assert.equal(h.size,4);assert.equal(h.board.length,16);
+ const g=await call(path+'/join',{name:'Гость',size:5});assert.equal(g.size,4);assert.equal(g.board.length,16);
+ for(let cell=0;cell<16;cell++)await call(path+'/mark',{cell,checked:true,round:1},h.token);
+ assert.equal((await call(path,undefined,h.token)).players[0].bingos,10);
+ assert.equal((await call(path+'/mark',{cell:16,checked:true,round:1},h.token)).status,400);
+ const next=await call(path+'/round',{round:1},h.token);assert.equal(next.size,4);assert.equal(next.board.length,16);assert.deepEqual(next.marks,[]);
+ assert(next.players.every(p=>p.board.length===16&&p.bingos===0));
+});
+test('browser event bank supports legacy boards but catalog and deals exclude retired fields',async()=>{
+ const {readFile}=await import('node:fs/promises');const {LEGACY_EVENTS}=await import('../src/core.mjs');
+ const html=await readFile('src/page.html','utf8');const bank=JSON.parse(html.match(/<script id="events-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+ assert.deepEqual(new Set(bank.map(e=>e.id)),new Set([...EVENTS,...LEGACY_EVENTS].map(e=>e.id)));
+ for(const e of EVENTS)assert.deepEqual(bank.find(b=>b.id===e.id),e);
+ assert(html.includes('id="game-size"'));
+});

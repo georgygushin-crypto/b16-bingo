@@ -16,7 +16,8 @@ export async function api(request,env){
  let body={};if(request.method==='POST'){if(!request.headers.get('Content-Type')?.includes('application/json'))fail('Нужен JSON',415);const raw=await request.text();if(raw.length>2048)fail('Слишком большой запрос',413);try{body=JSON.parse(raw)}catch{fail('Ошибка запроса')}if(!body||Array.isArray(body)||typeof body!=='object')fail('Ошибка запроса')}
  const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
  if(path==='/api/rooms'&&request.method==='POST'){
- const name=nameOf(body.name),secret=token(),key=await hash(secret),code=crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase();const p={id:crypto.randomUUID(),name,key,slot:0,marks:[]};const r={code,host:p.id,round:1,boards:makeBoards(seed()),players:[p],seq:0,feed:[],chat:[],created:Date.now(),expires:Math.floor((Date.now()+86400000)/60000)*60000};
+ const size=body.size===undefined?5:body.size;if(![4,5].includes(size))fail('Размер поля — 4 или 5');
+ const name=nameOf(body.name),secret=token(),key=await hash(secret),code=crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase();const p={id:crypto.randomUUID(),name,key,slot:0,marks:[]};const r={code,host:p.id,round:1,boards:makeBoards(seed(),size),players:[p],seq:0,feed:[],chat:[],created:Date.now(),expires:Math.floor((Date.now()+86400000)/60000)*60000};
  await db.prepare('INSERT INTO rooms(code,data,revision,expires) VALUES(?,?,0,?)').bind(code,JSON.stringify(r),r.expires).run();return json({...view(r,p,0),token:secret},201);
  }
  const match=path.match(/^\/api\/rooms\/([A-F0-9]{10})(?:\/(join|mark|rename|round|leave|chat|dissolve))?$/);if(!match)return json({error:'Комната не найдена'},404);
@@ -44,7 +45,7 @@ export async function api(request,env){
  const last=r.chat.findLast(m=>m.author===p.id);if(last&&Date.now()-last.at<1000)fail('Подожди секунду перед следующим сообщением.',429);
  r.chat.push({id:body.id,author:p.id,name:p.name,text,at:Date.now()});
  }else if(action==='rename'){const name=nameOf(body.name);if(r.players.some(x=>x.id!==p.id&&x.name.toLocaleLowerCase('ru')===name.toLocaleLowerCase('ru')))fail('Это имя уже занято.',409);p.name=name;
- }else if(action==='round'){if(r.host!==p.id)fail('Новый выпуск начинает создатель комнаты.',403);if(body.round!==r.round)fail('Новый выпуск уже начат.',409);r.round++;r.boards=makeBoards(seed());r.players.forEach(x=>x.marks=[]);event(r,'Новый выпуск: '+r.round);
+ }else if(action==='round'){if(r.host!==p.id)fail('Новый выпуск начинает создатель комнаты.',403);if(body.round!==r.round)fail('Новый выпуск уже начат.',409);r.round++;r.boards=makeBoards(seed(),size);r.players.forEach(x=>x.marks=[]);event(r,'Новый выпуск: '+r.round);
  }else if(action==='leave'){r.players=r.players.filter(x=>x.id!==p.id);if(r.host===p.id)r.host=r.players[0]?.id||null;event(r,p.name+' вышел из комнаты')}
  }
  if(!r.host&&r.players.length)r.host=r.players[0].id;
